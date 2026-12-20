@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>SMASH TOWER - PINEAPPLE RUSH -</title>
+    <title>SMASH TOWER - PINEAPPLE OVERDRIVE v2 -</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=M+PLUS+Rounded+1c:wght@700;900&display=swap" rel="stylesheet">
     <style>
@@ -115,7 +115,7 @@
 
         <!-- リアルタイム状態バナー -->
         <div id="live-guide" class="mt-0.5 px-4 py-1 rounded-full text-xs sm:text-sm font-bold tracking-wide bg-amber-500/20 border border-amber-300/60 text-amber-200 shadow-lg transition-all duration-150">
-            🍍 HOLD TO SMASH! ／ 連続割りで倍率UP＆ボーナス！
+            🍍 HOLD TO SMASH! ／ 3連撃で追撃ボム投下！
         </div>
     </header>
 
@@ -140,11 +140,11 @@
                 🍍 HOLD TO SMASH!
             </div>
             <div class="mt-3 flex flex-wrap justify-center items-center gap-2 text-xs sm:text-sm font-bold bg-slate-950/85 border border-white/15 px-4 py-2 rounded-2xl shadow-xl">
-                <span class="text-amber-300">🍍 輪切り連続粉砕で倍率UP</span>
+                <span class="text-amber-300">💣 3連撃で追撃ボム投下</span>
+                <span class="text-slate-500">|</span>
+                <span class="text-cyan-300">⏳ ギリ回避でスロー＆FEVER加速</span>
                 <span class="text-slate-500">|</span>
                 <span class="text-lime-300">🛡️ バリアで噛みつき1回防御</span>
-                <span class="text-slate-500">|</span>
-                <span class="text-rose-400">👾 敵＝離して回避</span>
             </div>
         </div>
     </div>
@@ -180,14 +180,15 @@
             <button id="result-action-btn" class="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-300 to-orange-400 hover:from-amber-200 hover:to-orange-300 text-slate-950 text-xl font-black tracking-wider shadow-lg active:scale-95 transition-all cursor-pointer">
                 TRY AGAIN
             </button>
-            <p class="text-xs text-slate-400 mt-3">TAP SCREEN OR PRESS SPACE</p>
+            <div class="flex items-center justify-center gap-3 mt-3 text-xs text-slate-400">
+                <span>TAP OR SPACE</span>
+                <span>•</span>
+                <button id="reset-progress-btn" type="button" class="underline hover:text-rose-300 cursor-pointer">RESET STAGE</button>
+            </div>
         </div>
     </div>
 
     <script>
-        /**
-         * Web Audio API サウンドエンジン
-         */
         class SmashAudioEngine {
             constructor() {
                 this.ctx = null;
@@ -224,6 +225,39 @@
                 gain.connect(this.ctx.destination);
                 osc.start(now);
                 osc.stop(now + 0.11);
+            }
+
+            playCloseCall() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                [783.99, 1174.66, 1567.98].forEach((f, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(f, now + i * 0.035);
+                    gain.gain.setValueAtTime(0.16, now + i * 0.035);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.035 + 0.24);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.035);
+                    osc.stop(now + i * 0.035 + 0.25);
+                });
+            }
+
+            playBombBlast() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(190, now);
+                osc.frequency.exponentialRampToValueAtTime(28, now + 0.34);
+                gain.gain.setValueAtTime(0.28, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.38);
             }
 
             playShieldBlock() {
@@ -363,9 +397,6 @@
             }
         }
 
-        /**
-         * SMASH TOWER: PINEAPPLE RUSH
-         */
         const canvas = document.getElementById('game-canvas');
         const ctx = canvas.getContext('2d');
         const audio = new SmashAudioEngine();
@@ -394,6 +425,7 @@
         const resCombo = document.getElementById('res-combo');
         const resultSub = document.getElementById('result-sub');
         const resultActionBtn = document.getElementById('result-action-btn');
+        const resetProgressBtn = document.getElementById('reset-progress-btn');
         const skinBtn = document.getElementById('skin-btn');
         const skinIcon = document.getElementById('skin-icon');
         const skinName = document.getElementById('skin-name');
@@ -401,9 +433,9 @@
         const iconSoundOn = document.getElementById('icon-sound-on');
         const iconSoundOff = document.getElementById('icon-sound-off');
 
-        const STORAGE_STAGE_KEY = 'smash_tower_world_stage_v5';
-        const STORAGE_BEST_SCORE_KEY = 'smash_tower_world_best_v5';
-        const STORAGE_SKIN_KEY = 'smash_tower_world_skin_v5';
+        const STORAGE_STAGE_KEY = 'smash_tower_world_stage_v7';
+        const STORAGE_BEST_SCORE_KEY = 'smash_tower_world_best_v7';
+        const STORAGE_SKIN_KEY = 'smash_tower_world_skin_v7';
 
         const BALL_SKINS = [
             { id: 'neo', name: 'NEO', icon: '⚡', main: '#ffffff', glow: '#fde047', trail: 'rgba(250, 204, 21, ' },
@@ -414,55 +446,18 @@
             { id: 'cyber', name: 'CYBER', icon: '🔮', main: '#f472b6', glow: '#e879f9', trail: 'rgba(232, 121, 249, ' }
         ];
 
-        // 8種類のステージ別背景テーマ（パイナップル輪切りと映える配色）
         const STAGE_THEMES = [
-            {
-                name: 'PINEAPPLE ISLAND',
-                bgTop: [10, 28, 42], bgMid: [18, 66, 74], bgBot: [12, 38, 48],
-                aurora: 'rgba(250, 204, 21, 0.16)', star: '#fef08a', grid: 'rgba(163, 230, 53, 0.08)'
-            },
-            {
-                name: 'TROPICAL SUNSET',
-                bgTop: [42, 14, 34], bgMid: [104, 36, 48], bgBot: [56, 20, 32],
-                aurora: 'rgba(251, 146, 60, 0.20)', star: '#fde047', grid: 'rgba(251, 113, 133, 0.09)'
-            },
-            {
-                name: 'LAGOON MINT',
-                bgTop: [6, 30, 36], bgMid: [12, 74, 72], bgBot: [9, 44, 52],
-                aurora: 'rgba(45, 212, 191, 0.18)', star: '#99f6e4', grid: 'rgba(52, 211, 153, 0.08)'
-            },
-            {
-                name: 'MANGO DUSK',
-                bgTop: [34, 18, 8], bgMid: [92, 48, 14], bgBot: [48, 25, 10],
-                aurora: 'rgba(253, 224, 71, 0.19)', star: '#fde68a', grid: 'rgba(245, 158, 11, 0.09)'
-            },
-            {
-                name: 'MIDNIGHT ORCHID',
-                bgTop: [22, 10, 48], bgMid: [64, 20, 96], bgBot: [34, 12, 62],
-                aurora: 'rgba(232, 121, 249, 0.18)', star: '#f5d0fe', grid: 'rgba(192, 132, 252, 0.09)'
-            },
-            {
-                name: 'VOLCANO PINE',
-                bgTop: [28, 8, 10], bgMid: [86, 18, 20], bgBot: [44, 10, 14],
-                aurora: 'rgba(244, 63, 94, 0.20)', star: '#fda4af', grid: 'rgba(251, 146, 60, 0.09)'
-            },
-            {
-                name: 'DEEP OCEAN',
-                bgTop: [7, 16, 46], bgMid: [14, 42, 98], bgBot: [10, 24, 64],
-                aurora: 'rgba(56, 189, 248, 0.18)', star: '#bae6fd', grid: 'rgba(96, 165, 250, 0.08)'
-            },
-            {
-                name: 'ROYAL GOLD',
-                bgTop: [22, 19, 26], bgMid: [62, 50, 32], bgBot: [30, 25, 22],
-                aurora: 'rgba(253, 224, 71, 0.20)', star: '#fef9c3', grid: 'rgba(250, 204, 21, 0.09)'
-            }
+            { name: 'PINEAPPLE ISLAND', bgTop: [10, 28, 42], bgMid: [18, 66, 74], bgBot: [12, 38, 48], aurora: 'rgba(250, 204, 21, 0.18)', sun: 'rgba(254, 240, 138, 0.14)', star: '#fef08a', grid: 'rgba(163, 230, 53, 0.08)' },
+            { name: 'TROPICAL SUNSET', bgTop: [42, 14, 34], bgMid: [104, 36, 48], bgBot: [56, 20, 32], aurora: 'rgba(251, 146, 60, 0.22)', sun: 'rgba(251, 146, 60, 0.16)', star: '#fde047', grid: 'rgba(251, 113, 133, 0.09)' },
+            { name: 'LAGOON MINT', bgTop: [6, 30, 36], bgMid: [12, 74, 72], bgBot: [9, 44, 52], aurora: 'rgba(45, 212, 191, 0.20)', sun: 'rgba(153, 246, 228, 0.14)', star: '#99f6e4', grid: 'rgba(52, 211, 153, 0.08)' },
+            { name: 'MANGO DUSK', bgTop: [34, 18, 8], bgMid: [92, 48, 14], bgBot: [48, 25, 10], aurora: 'rgba(253, 224, 71, 0.20)', sun: 'rgba(253, 224, 71, 0.15)', star: '#fde68a', grid: 'rgba(245, 158, 11, 0.09)' },
+            { name: 'MIDNIGHT ORCHID', bgTop: [22, 10, 48], bgMid: [64, 20, 96], bgBot: [34, 12, 62], aurora: 'rgba(232, 121, 249, 0.20)', sun: 'rgba(232, 121, 249, 0.14)', star: '#f5d0fe', grid: 'rgba(192, 132, 252, 0.09)' },
+            { name: 'VOLCANO PINE', bgTop: [28, 8, 10], bgMid: [86, 18, 20], bgBot: [44, 10, 14], aurora: 'rgba(244, 63, 94, 0.22)', sun: 'rgba(251, 113, 133, 0.15)', star: '#fda4af', grid: 'rgba(251, 146, 60, 0.09)' },
+            { name: 'DEEP OCEAN', bgTop: [7, 16, 46], bgMid: [14, 42, 98], bgBot: [10, 24, 64], aurora: 'rgba(56, 189, 248, 0.20)', sun: 'rgba(125, 211, 252, 0.14)', star: '#bae6fd', grid: 'rgba(96, 165, 250, 0.08)' },
+            { name: 'ROYAL GOLD', bgTop: [22, 19, 26], bgMid: [62, 50, 32], bgBot: [30, 25, 22], aurora: 'rgba(253, 224, 71, 0.22)', sun: 'rgba(254, 249, 195, 0.16)', star: '#fef9c3', grid: 'rgba(250, 204, 21, 0.09)' }
         ];
 
-        let bgInterp = {
-            top: [10, 28, 42],
-            mid: [18, 66, 74],
-            bot: [12, 38, 48]
-        };
+        let bgInterp = { top: [10, 28, 42], mid: [18, 66, 74], bot: [12, 38, 48] };
 
         const bgStars = Array.from({ length: 42 }, (_, i) => ({
             xRatio: (i * 0.173) % 1,
@@ -473,17 +468,19 @@
         }));
 
         let state = 'START';
-        let stage = parseInt(localStorage.getItem(STORAGE_STAGE_KEY) || '1', 10);
-        let bestScore = parseInt(localStorage.getItem(STORAGE_BEST_SCORE_KEY) || '0', 10);
-        let currentSkinIdx = parseInt(localStorage.getItem(STORAGE_SKIN_KEY) || '0', 10) % BALL_SKINS.length;
+        let stage = Math.max(1, parseInt(localStorage.getItem(STORAGE_STAGE_KEY) || '1', 10) || 1);
+        let bestScore = Math.max(0, parseInt(localStorage.getItem(STORAGE_BEST_SCORE_KEY) || '0', 10) || 0);
+        let currentSkinIdx = (parseInt(localStorage.getItem(STORAGE_SKIN_KEY) || '0', 10) || 0) % BALL_SKINS.length;
         let score = 0;
         let newRecordShown = false;
         let stageMaxCombo = 0;
         let isPressing = false;
         let resultTimestamp = 0;
+        let resultTimerId = null;
 
         let width = 0;
         let height = 0;
+        let dpr = 1;
         let towerRadius = 115;
         let pillarRadius = 36;
         let ringHeight = 20;
@@ -501,7 +498,10 @@
         let cameraZoom = 1.0;
         let targetZoom = 1.0;
         let timeScale = 1.0;
+        let slowMoTimer = 0;
         let stageTime = 0;
+        let flashAlpha = 0;
+        let flashColor = '#fde047';
 
         const ball = {
             y: 0,
@@ -521,6 +521,7 @@
 
         let shards = [];
         let juiceDrops = [];
+        let bombs = [];
         let flyingMonsters = [];
         let shockwaves = [];
         let floatingTexts = [];
@@ -544,12 +545,12 @@
         }
 
         function resize() {
-            const dpr = window.devicePixelRatio || 1;
+            dpr = window.devicePixelRatio || 1;
             width = window.innerWidth;
             height = window.innerHeight;
-            canvas.width = width * dpr;
-            canvas.height = height * dpr;
-            ctx.scale(dpr, dpr);
+            canvas.width = Math.round(width * dpr);
+            canvas.height = Math.round(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
             towerRadius = Math.max(105, Math.min(width * 0.33, 156));
             pillarRadius = towerRadius * 0.28;
@@ -558,10 +559,20 @@
             ball.radius = Math.max(15, towerRadius * 0.145);
         }
 
+        function clearResultTimer() {
+            if (resultTimerId !== null) {
+                clearTimeout(resultTimerId);
+                resultTimerId = null;
+            }
+        }
+
         function buildStage(stageNum) {
+            clearResultTimer();
+            resultOverlay.classList.add('hidden');
             rings = [];
             shards = [];
             juiceDrops = [];
+            bombs = [];
             flyingMonsters = [];
             shockwaves = [];
             floatingTexts = [];
@@ -569,6 +580,8 @@
             smashedRingsCount = 0;
             stageMaxCombo = 0;
             stageTime = 0;
+            slowMoTimer = 0;
+            flashAlpha = 0;
             cameraZoom = 1.0;
             targetZoom = 1.0;
             timeScale = 1.0;
@@ -583,6 +596,7 @@
                 const segCoins = new Array(segments).fill(false);
                 const segShields = new Array(segments).fill(false);
                 const isBossFloor = (i === totalRingsInStage - 1);
+                const isGoldenCore = (i >= totalRingsInStage - 3 && !isBossFloor);
 
                 const monsterKinds = ['viper', 'slime', 'flame'];
                 const monsterKind = monsterKinds[(i + stageNum) % monsterKinds.length];
@@ -626,6 +640,7 @@
                     segShields: segShields,
                     monsterKind: monsterKind,
                     isBossFloor: isBossFloor,
+                    isGoldenCore: isGoldenCore,
                     smashed: false
                 });
             }
@@ -664,13 +679,13 @@
             return Math.min(5.0, mult);
         }
 
-        function addScore(points, popupX, popupY) {
+        function addScore(points, worldPopupY) {
             score += points;
             if (score > bestScore) {
                 if (!newRecordShown && bestScore > 0 && state === 'PLAYING') {
                     newRecordShown = true;
                     scoreBox.classList.add('border-amber-400', 'bg-amber-500/20');
-                    spawnFloatingText(width / 2, popupY - 48, '👑 NEW RECORD!!', '#fde047', 1.25, 0);
+                    spawnFloatingText(width / 2, worldPopupY - 56, '👑 NEW RECORD!!', '#fde047', 1.25, 0);
                 }
                 bestScore = score;
                 localStorage.setItem(STORAGE_BEST_SCORE_KEY, bestScore.toString());
@@ -726,7 +741,7 @@
         function updateLiveGuide(activeRing) {
             const shieldTag = ball.hasShield ? ' 🛡️' : '';
             if (state === 'START') {
-                liveGuide.textContent = '🍍 HOLD TO SMASH! ／ 輪切り連続割りで倍率UP！';
+                liveGuide.textContent = '🍍 HOLD TO SMASH! ／ 3連撃で追撃ボム投下！';
                 liveGuide.className = 'mt-0.5 px-4 py-1 rounded-full text-xs sm:text-sm font-bold tracking-wide bg-amber-500/20 border border-amber-300/60 text-amber-200 shadow-lg';
                 return;
             }
@@ -746,6 +761,12 @@
                 return;
             }
 
+            if (activeRing.isGoldenCore) {
+                liveGuide.textContent = `👑 GOLDEN CORE!! 高倍率ラストスパート！${shieldTag}`;
+                liveGuide.className = 'mt-0.5 px-4 py-1 rounded-full text-xs sm:text-sm font-bold tracking-wide bg-yellow-400/30 border border-yellow-200 text-yellow-100 shadow-lg';
+                return;
+            }
+
             const targetType = getTargetSegmentType(activeRing);
             if (targetType === 'DANGER') {
                 liveGuide.textContent = activeRing.isBossFloor
@@ -761,6 +782,22 @@
             }
         }
 
+        function startNextRun(advanceStage) {
+            clearResultTimer();
+            resultOverlay.classList.add('hidden');
+            isPressing = false;
+            if (advanceStage) {
+                stage += 1;
+                localStorage.setItem(STORAGE_STAGE_KEY, stage.toString());
+            } else {
+                score = 0;
+                newRecordShown = false;
+                scoreBox.classList.remove('border-amber-400', 'bg-amber-500/20');
+            }
+            state = 'PLAYING';
+            buildStage(stage);
+        }
+
         function onPressStart() {
             audio.init();
 
@@ -773,25 +810,14 @@
 
             if (state === 'GAMEOVER') {
                 if (performance.now() - resultTimestamp > 350) {
-                    resultOverlay.classList.add('hidden');
-                    score = 0;
-                    newRecordShown = false;
-                    scoreBox.classList.remove('border-amber-400', 'bg-amber-500/20');
-                    state = 'PLAYING';
-                    buildStage(stage);
-                    isPressing = true;
+                    startNextRun(false);
                 }
                 return;
             }
 
             if (state === 'CLEAR') {
                 if (performance.now() - resultTimestamp > 350) {
-                    resultOverlay.classList.add('hidden');
-                    stage += 1;
-                    localStorage.setItem(STORAGE_STAGE_KEY, stage.toString());
-                    state = 'PLAYING';
-                    buildStage(stage);
-                    isPressing = true;
+                    startNextRun(true);
                 }
                 return;
             }
@@ -818,7 +844,27 @@
             });
         }
 
+        function spawnChaseBomb(fromY, comboCount) {
+            const targetRing = rings.find(r => !r.smashed && r.y > fromY + 20);
+            if (!targetRing) return;
+            bombs.push({
+                x: width / 2 + (Math.random() - 0.5) * 32,
+                y: fromY,
+                vx: (Math.random() - 0.5) * 90,
+                vy: 420,
+                targetRingIndex: targetRing.index,
+                power: comboCount >= 5 ? 2 : 1,
+                life: 1.8
+            });
+        }
+
+        function triggerFlash(color, alpha = 0.24) {
+            flashColor = color;
+            flashAlpha = Math.max(flashAlpha, alpha);
+        }
+
         function shatterRing(ring, monsterKilled) {
+            if (ring.smashed) return;
             ring.smashed = true;
             smashedRingsCount += 1;
 
@@ -829,7 +875,7 @@
             for (let s = 0; s < segCount; s++) {
                 const segAngle = ring.angle + (s + 0.5) * ((Math.PI * 2) / segCount);
                 const isDanger = ring.segTypes[s] === 'DANGER';
-                const color = ball.isFever
+                const color = ball.isFever || ring.isGoldenCore
                     ? '#fde047'
                     : isDanger
                     ? '#f43f5e'
@@ -853,7 +899,6 @@
                     });
                 }
 
-                // パイナップル果汁ドロップ演出
                 if (!isDanger) {
                     for (let j = 0; j < 2; j++) {
                         const ang = segAngle + (Math.random() - 0.5) * 0.5;
@@ -894,11 +939,23 @@
                 rx: towerRadius * (monsterKilled ? 0.92 : 0.58),
                 ry: towerRadius * (monsterKilled ? 0.36 : 0.23),
                 alpha: 0.95,
-                color: ball.isFever ? '#fde047' : monsterKilled ? '#f43f5e' : '#fef08a'
+                color: ball.isFever || ring.isGoldenCore ? '#fde047' : monsterKilled ? '#f43f5e' : '#fef08a'
             });
+            if (monsterKilled) {
+                shockwaves.push({
+                    x: cx,
+                    y: ring.y + getFrontSurfaceOffset(),
+                    rx: towerRadius * 0.45,
+                    ry: towerRadius * 0.18,
+                    alpha: 0.85,
+                    color: '#38bdf8'
+                });
+                triggerFlash(ring.isBossFloor ? '#fde047' : '#fb7185', ring.isBossFloor ? 0.32 : 0.18);
+            }
         }
 
         function triggerGameOver() {
+            clearResultTimer();
             state = 'GAMEOVER';
             isPressing = false;
             ball.combo = 0;
@@ -908,6 +965,7 @@
             resultTimestamp = performance.now();
             shakeMagnitude = 20;
             targetZoom = 1.12;
+            triggerFlash('#f43f5e', 0.35);
             audio.playMonsterBite();
 
             const cx = width / 2;
@@ -939,7 +997,8 @@
             resultActionBtn.textContent = 'TRY AGAIN';
             resultActionBtn.className = 'w-full py-4 rounded-2xl bg-gradient-to-r from-rose-500 to-orange-500 hover:from-rose-400 hover:to-orange-400 text-white text-xl font-black tracking-wider shadow-lg active:scale-95 transition-all cursor-pointer';
 
-            setTimeout(() => {
+            resultTimerId = setTimeout(() => {
+                resultTimerId = null;
                 if (state === 'GAMEOVER') {
                     resultOverlay.classList.remove('hidden');
                 }
@@ -947,6 +1006,7 @@
         }
 
         function triggerStageClear() {
+            clearResultTimer();
             state = 'CLEAR';
             isPressing = false;
 
@@ -954,7 +1014,7 @@
             const goalSurfaceY = totalRingsInStage * ringSpacing + 10 + getFrontSurfaceOffset();
 
             if (ball.combo >= 2 && ball.chainBank > 0) {
-                addScore(ball.chainBank, cx, goalSurfaceY - 40);
+                addScore(ball.chainBank, goalSurfaceY - 40);
                 spawnFloatingText(cx, goalSurfaceY - 45, `FINAL CHAIN +${ball.chainBank.toLocaleString()}!`, '#38bdf8', 1.25, 0);
             }
             ball.combo = 0;
@@ -964,11 +1024,12 @@
             resultTimestamp = performance.now();
             shakeMagnitude = 14;
             targetZoom = 1.15;
-            timeScale = 0.45;
+            slowMoTimer = 0.52;
+            triggerFlash('#fef08a', 0.3);
             audio.playStageClear();
 
             const stageBonus = stage * 500;
-            addScore(stageBonus, cx, goalSurfaceY - 20);
+            addScore(stageBonus, goalSurfaceY - 20);
             updateHUD();
 
             const colors = ['#facc15', '#a3e635', '#ff007f', '#38bdf8', '#ffffff'];
@@ -1016,8 +1077,8 @@
             resultActionBtn.textContent = `STAGE ${stage + 1} ▶`;
             resultActionBtn.className = 'w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 text-slate-950 text-xl font-black tracking-wider shadow-lg active:scale-95 transition-all cursor-pointer';
 
-            setTimeout(() => {
-                timeScale = 1.0;
+            resultTimerId = setTimeout(() => {
+                resultTimerId = null;
                 if (state === 'CLEAR') {
                     resultOverlay.classList.remove('hidden');
                 }
@@ -1029,9 +1090,20 @@
         }
 
         function update(rawDt) {
+            if (slowMoTimer > 0) {
+                slowMoTimer = Math.max(0, slowMoTimer - rawDt);
+                timeScale = state === 'CLEAR' ? 0.45 : 0.42;
+            } else {
+                timeScale = 1.0;
+            }
+
             const dt = rawDt * timeScale;
             const theme = getCurrentTheme();
             stageTime += dt;
+
+            if (flashAlpha > 0) {
+                flashAlpha = Math.max(0, flashAlpha - rawDt * 1.6);
+            }
 
             const bgRate = Math.min(1, rawDt * 3.5);
             for (let c = 0; c < 3; c++) {
@@ -1044,6 +1116,39 @@
 
             if (shakeMagnitude > 0) {
                 shakeMagnitude = Math.max(0, shakeMagnitude - rawDt * 55);
+            }
+
+            for (let i = bombs.length - 1; i >= 0; i--) {
+                const b = bombs[i];
+                const targetRing = rings.find(r => !r.smashed && r.index >= b.targetRingIndex);
+                if (!targetRing) {
+                    bombs.splice(i, 1);
+                    continue;
+                }
+                const dx = (width / 2) - b.x;
+                const dy = targetRing.y - b.y;
+                b.vx += dx * 2.2 * dt;
+                b.vy += 920 * dt;
+                b.x += b.vx * dt;
+                b.y += b.vy * dt;
+                b.life -= dt;
+
+                if (b.y >= targetRing.y - 12) {
+                    audio.playBombBlast();
+                    shakeMagnitude = 16;
+                    const blastPts = 400 * b.power;
+                    addScore(blastPts, targetRing.y - 24);
+                    spawnFloatingText(width / 2, targetRing.y - 24, `💣 BOMB +${blastPts}!`, '#fbbf24', 1.3, 0);
+                    shatterRing(targetRing, true);
+                    if (b.power >= 2) {
+                        const nextRing = rings.find(r => !r.smashed && r.index > targetRing.index);
+                        if (nextRing) shatterRing(nextRing, true);
+                    }
+                    updateHUD();
+                    bombs.splice(i, 1);
+                    continue;
+                }
+                if (b.life <= 0) bombs.splice(i, 1);
             }
 
             for (let i = shards.length - 1; i >= 0; i--) {
@@ -1125,7 +1230,7 @@
                     ball.feverCharge = 0;
                 }
             } else if (!isPressing && ball.feverCharge > 0) {
-                ball.feverCharge = Math.max(0, ball.feverCharge - dt * 2.8);
+                ball.feverCharge = Math.max(0, ball.feverCharge - dt * 2.4);
             }
 
             ball.squashX += (1 - ball.squashX) * Math.min(1, dt * 18);
@@ -1169,7 +1274,6 @@
                     if (state === 'PLAYING' && isPressing) {
                         if (segType === 'DANGER' && !canCrushMonster) {
                             if (ball.hasShield) {
-                                // シールドで噛みつきを1回弾き返す！
                                 ball.hasShield = false;
                                 ball.y = surfaceY - ball.radius;
                                 ball.vy = -660;
@@ -1177,6 +1281,7 @@
                                 ball.combo = 0;
                                 ball.chainBank = 0;
                                 shakeMagnitude = 14;
+                                triggerFlash('#38bdf8', 0.22);
                                 audio.playShieldBlock();
                                 spawnFloatingText(width / 2, surfaceY - 30, '🛡️ SHIELD GUARD!', '#38bdf8', 1.3, 0);
                                 updateComboHUD();
@@ -1198,10 +1303,15 @@
                             ball.combo += 1;
                             if (ball.combo > stageMaxCombo) stageMaxCombo = ball.combo;
 
+                            if (ball.combo >= 3 && ball.combo % 3 === 0) {
+                                spawnChaseBomb(surfaceY, ball.combo);
+                            }
+
                             const mult = getComboMultiplier(ball.combo);
                             const feverMult = ball.isFever ? 2 : 1;
+                            const coreMult = activeRing.isGoldenCore ? 1.8 : 1.0;
                             const basePts = monsterKilled ? (activeRing.isBossFloor ? 1000 : 300) : 100;
-                            const hitPts = Math.round(basePts * mult * feverMult);
+                            const hitPts = Math.round(basePts * mult * feverMult * coreMult);
                             const coinPts = hasCoin ? 300 * feverMult : 0;
                             const totalHitPts = hitPts + coinPts;
 
@@ -1209,7 +1319,7 @@
                                 ball.chainBank += Math.round(50 * ball.combo * mult);
                             }
 
-                            addScore(totalHitPts, width / 2, surfaceY);
+                            addScore(totalHitPts, surfaceY);
 
                             const cx = width / 2;
                             const sideDir = (ball.combo % 2 === 0) ? 1 : -1;
@@ -1236,10 +1346,12 @@
                                     popVx
                                 );
                             } else {
-                                const label = mult > 1.0
+                                const label = activeRing.isGoldenCore
+                                    ? `👑 +${totalHitPts}`
+                                    : mult > 1.0
                                     ? `+${totalHitPts} (x${mult.toFixed(1)})`
                                     : `+${totalHitPts}`;
-                                const color = ball.isFever
+                                const color = ball.isFever || activeRing.isGoldenCore
                                     ? '#fde047'
                                     : canCrushMonster
                                     ? '#38bdf8'
@@ -1263,6 +1375,7 @@
                                     ball.feverTimer = FEVER_DURATION;
                                     audio.playFeverActivate();
                                     shakeMagnitude = 15;
+                                    triggerFlash('#fbbf24', 0.28);
                                     spawnFloatingText(cx, surfaceY - 46, '🔥 FEVER x2!!', '#fbbf24', 1.35, 0);
                                     document.body.classList.remove('shake-fever');
                                     void document.body.offsetWidth;
@@ -1276,7 +1389,7 @@
                     } else {
                         if (state === 'PLAYING' && ball.combo >= 2 && ball.chainBank > 0) {
                             const bonus = ball.chainBank;
-                            addScore(bonus, width / 2, surfaceY - 25);
+                            addScore(bonus, surfaceY - 25);
                             audio.playChainBonus();
                             spawnFloatingText(
                                 width / 2,
@@ -1288,6 +1401,14 @@
                             );
                         }
 
+                        if (state === 'PLAYING' && segType === 'DANGER' && !ball.isFever) {
+                            slowMoTimer = 0.24;
+                            ball.feverCharge = Math.min(FEVER_NEEDED, ball.feverCharge + 3.5);
+                            addScore(250, surfaceY - 40);
+                            audio.playCloseCall();
+                            spawnFloatingText(width / 2, surfaceY - 46, '⏳ CLOSE CALL +250!', '#38bdf8', 1.25, 0);
+                        }
+
                         if (hasShield && state === 'PLAYING') {
                             activeRing.segShields[segIdx] = false;
                             ball.hasShield = true;
@@ -1297,7 +1418,7 @@
 
                         if (hasCoin && state === 'PLAYING') {
                             activeRing.segCoins[segIdx] = false;
-                            addScore(200, width / 2, surfaceY - 16);
+                            addScore(200, surfaceY - 16);
                             audio.playCoin();
                             spawnFloatingText(width / 2 + 45, surfaceY - 16, '⭐ +200!', '#fde047', 1.1, 25);
                         }
@@ -1348,6 +1469,16 @@
             }
             ctx.fillStyle = bgGrad;
             ctx.fillRect(0, 0, width, height);
+
+            ctx.save();
+            const sunY = height * 0.24 + Math.sin(stageTime * 0.5) * 18;
+            const sunR = Math.min(width, height) * 0.26;
+            ctx.strokeStyle = ball.isFever ? 'rgba(253, 224, 71, 0.25)' : theme.sun;
+            ctx.lineWidth = 10;
+            ctx.beginPath();
+            ctx.arc(width * 0.5, sunY, sunR, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
 
             ctx.save();
             const auroraY = height * 0.28 + Math.sin(stageTime * 0.8) * 32;
@@ -1405,7 +1536,6 @@
 
             const cx = width / 2;
 
-            // 1. 中央支柱
             const topPillarY = cameraY - 120;
             const goalY = totalRingsInStage * ringSpacing + 10;
             const pillarGrad = ctx.createLinearGradient(cx - pillarRadius, 0, cx + pillarRadius, 0);
@@ -1416,12 +1546,10 @@
             ctx.fillStyle = pillarGrad;
             ctx.fillRect(cx - pillarRadius, topPillarY, pillarRadius * 2, goalY - topPillarY + 80);
 
-            // 2. ゴール台座
             if (goalY > cameraY - 120 && goalY < cameraY + height + 120) {
                 drawGoalPedestal(cx, goalY, SQUASH_RATIO);
             }
 
-            // 3. パイナップル輪切りリング＆モンスター描画
             for (let i = rings.length - 1; i >= 0; i--) {
                 const r = rings[i];
                 if (r.smashed) continue;
@@ -1430,13 +1558,11 @@
                 draw3DRing(cx, r, SQUASH_RATIO);
             }
 
-            // 4. 着地ターゲット照準とボール影
             const activeRing = rings.find(r => !r.smashed);
             if (state !== 'GAMEOVER') {
                 drawTargetReticleAndShadow(cx, activeRing);
             }
 
-            // 5. 衝撃波リング
             shockwaves.forEach(sw => {
                 ctx.save();
                 ctx.strokeStyle = sw.color;
@@ -1448,12 +1574,26 @@
                 ctx.restore();
             });
 
-            // 6. プレイヤーボール＆バリア描画
+            bombs.forEach(b => {
+                ctx.save();
+                ctx.translate(b.x, b.y);
+                ctx.shadowBlur = 16;
+                ctx.shadowColor = '#f59e0b';
+                ctx.fillStyle = '#fbbf24';
+                ctx.beginPath();
+                ctx.arc(0, 0, 11, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#dc2626';
+                ctx.beginPath();
+                ctx.arc(0, 0, 5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
             if (state !== 'GAMEOVER') {
                 drawPlayerBallAndGauge(cx, skin);
             }
 
-            // 7. 吹き飛ばされて飛んでいくモンスター演出
             flyingMonsters.forEach(fm => {
                 ctx.save();
                 ctx.globalAlpha = Math.max(0, fm.life);
@@ -1463,7 +1603,6 @@
                 ctx.restore();
             });
 
-            // 8. パイナップル果汁ドロップ
             juiceDrops.forEach(jd => {
                 ctx.save();
                 ctx.globalAlpha = Math.max(0, jd.life);
@@ -1474,7 +1613,6 @@
                 ctx.restore();
             });
 
-            // 9. 飛び散る破片
             shards.forEach(s => {
                 ctx.save();
                 ctx.translate(s.x, s.y);
@@ -1485,7 +1623,6 @@
                 ctx.restore();
             });
 
-            // 10. リアルタイム点数ポップアップテキスト
             floatingTexts.forEach(ft => {
                 ctx.save();
                 ctx.globalAlpha = Math.min(1, ft.life * 1.4);
@@ -1502,7 +1639,6 @@
 
             ctx.restore();
 
-            // 11. クリア時の紙吹雪
             confetti.forEach(c => {
                 ctx.save();
                 ctx.translate(c.x, c.y);
@@ -1511,6 +1647,14 @@
                 ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
                 ctx.restore();
             });
+
+            if (flashAlpha > 0) {
+                ctx.save();
+                ctx.globalAlpha = flashAlpha;
+                ctx.fillStyle = flashColor;
+                ctx.fillRect(0, 0, width, height);
+                ctx.restore();
+            }
         }
 
         function drawSpeedLines(skin) {
@@ -1758,9 +1902,6 @@
             ctx.restore();
         }
 
-        /**
-         * パイナップルの輪切りリング描画
-         */
         function draw3DRing(cx, ring, squash) {
             const segCount = 8;
             const step = (Math.PI * 2) / segCount;
@@ -1784,22 +1925,24 @@
                 const hasCoin = ring.segCoins[s];
                 const hasShield = ring.segShields[s];
 
-                // パイナップル輪切りカラー（果肉＋芯＋皮）
                 const topColor = ball.isFever
                     ? '#fef08a'
                     : isDanger
                     ? '#3b0764'
+                    : ring.isGoldenCore
+                    ? (s % 2 === 0 ? '#fde047' : '#f59e0b')
                     : (s % 2 === 0 ? '#facc15' : '#eab308');
                 const sideColor = ball.isFever
                     ? '#d97706'
                     : isDanger
                     ? '#ff1e56'
-                    : '#78350f'; // パイナップルの皮
+                    : ring.isGoldenCore
+                    ? '#b45309'
+                    : '#78350f';
 
                 const topY = ring.y - thickness * 0.5;
                 const botY = ring.y + thickness * 0.5;
 
-                // 側面（皮）
                 ctx.beginPath();
                 ctx.ellipse(cx, topY, outerR, outerR * squash, 0, a1, a2);
                 ctx.ellipse(cx, botY, outerR, outerR * squash, 0, a2, a1, true);
@@ -1807,7 +1950,6 @@
                 ctx.fillStyle = sideColor;
                 ctx.fill();
 
-                // 表面（輪切りの果肉）
                 ctx.beginPath();
                 ctx.ellipse(cx, topY, outerR, outerR * squash, 0, a1, a2);
                 ctx.ellipse(cx, topY, innerR, innerR * squash, 0, a2, a1, true);
@@ -1815,7 +1957,6 @@
                 ctx.fillStyle = topColor;
                 ctx.fill();
 
-                // パイナップル特有の放射状の繊維ライン（SAFEパネルのみ）
                 if (!isDanger && !ball.isFever) {
                     ctx.save();
                     ctx.strokeStyle = 'rgba(254, 249, 195, 0.55)';
@@ -1825,14 +1966,12 @@
                     ctx.lineTo(cx + Math.cos(midAngle) * (outerR - 5), topY + Math.sin(midAngle) * (outerR - 5) * squash);
                     ctx.stroke();
 
-                    // 外周の皮リング縁取り
-                    ctx.strokeStyle = '#92400e';
+                    ctx.strokeStyle = ring.isGoldenCore ? '#fef08a' : '#92400e';
                     ctx.lineWidth = 3.2;
                     ctx.beginPath();
                     ctx.ellipse(cx, topY, outerR - 1.5, (outerR - 1.5) * squash, 0, a1, a2);
                     ctx.stroke();
 
-                    // 中心の芯（コア）リング
                     ctx.strokeStyle = '#fef9c3';
                     ctx.lineWidth = 2.2;
                     ctx.beginPath();
@@ -1975,7 +2114,6 @@
             }
             ctx.restore();
 
-            // シールドバリアリング描画
             if (ball.hasShield) {
                 ctx.save();
                 ctx.strokeStyle = '#38bdf8';
@@ -2055,8 +2193,23 @@
 
         resultActionBtn.addEventListener('click', (e) => {
             e.stopPropagation();
-            onPressStart();
-            onPressEnd();
+            audio.init();
+            if (state === 'CLEAR') {
+                startNextRun(true);
+            } else if (state === 'GAMEOVER') {
+                startNextRun(false);
+            }
+        });
+
+        resetProgressBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            stage = 1;
+            score = 0;
+            newRecordShown = false;
+            localStorage.setItem(STORAGE_STAGE_KEY, '1');
+            scoreBox.classList.remove('border-amber-400', 'bg-amber-500/20');
+            state = 'PLAYING';
+            buildStage(stage);
         });
 
         skinBtn.addEventListener('click', (e) => {
